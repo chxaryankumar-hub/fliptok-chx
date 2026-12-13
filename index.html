@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>FlipTok Music Pro</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Roboto, sans-serif; }
+    body { background: #0f172a; color: #f8fafc; padding-bottom: 110px; }
+    
+    /* Flipkart-inspired Top Header */
+    .header {
+      background: linear-gradient(135deg, #2874f0, #1e40af);
+      padding: 14px 16px;
+      position: sticky; top: 0; z-index: 50;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+    }
+    .top-bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+    .brand { font-size: 20px; font-weight: 800; letter-spacing: 0.5px; display: flex; align-items: center; gap: 6px; }
+    .brand span { color: #ffe500; font-style: italic; }
+    .settings-btn {
+      background: rgba(255,255,255,0.18); border: none; color: #fff;
+      padding: 8px 12px; border-radius: 8px; font-size: 14px; font-weight: 600; cursor: pointer;
+    }
+
+    /* Search Bar */
+    .search-box { display: flex; gap: 8px; }
+    .search-box input {
+      flex: 1; padding: 11px 14px; border-radius: 8px; border: none;
+      outline: none; font-size: 15px; background: #fff; color: #0f172a;
+    }
+    .search-box button {
+      background: #ffe500; color: #0f172a; border: none; padding: 0 18px;
+      border-radius: 8px; font-weight: 700; font-size: 14px; cursor: pointer;
+    }
+
+    /* Section Title */
+    .section-title { padding: 16px 16px 8px; font-size: 17px; font-weight: 700; color: #e2e8f0; }
+
+    /* Track List */
+    .track-list { padding: 0 14px; display: flex; flex-direction: column; gap: 10px; }
+    .track-card {
+      background: #1e293b; border-radius: 12px; padding: 10px;
+      display: flex; align-items: center; gap: 12px; cursor: pointer;
+      border: 1px solid #334155; transition: 0.2s;
+    }
+    .track-card.active { border-color: #ffe500; background: #1e3a8a; }
+    .track-card img { width: 54px; height: 54px; border-radius: 8px; object-fit: cover; background: #334155; }
+    .track-info { flex: 1; overflow: hidden; }
+    .track-title { font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .track-artist { font-size: 12px; color: #94a3b8; margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .badge {
+      font-size: 10px; padding: 3px 7px; border-radius: 6px; font-weight: 700;
+      background: #2874f0; color: #fff;
+    }
+    .badge.yt { background: #dc2626; }
+
+    /* Sticky Bottom Player */
+    .player-bar {
+      position: fixed; bottom: 0; left: 0; right: 0;
+      background: #1e293b; border-top: 2px solid #2874f0;
+      padding: 10px 14px; z-index: 100;
+      display: flex; flex-direction: column; gap: 8px;
+    }
+    .player-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .player-meta { display: flex; align-items: center; gap: 10px; flex: 1; overflow: hidden; }
+    .player-meta img { width: 44px; height: 44px; border-radius: 8px; object-fit: cover; }
+    .controls { display: flex; align-items: center; gap: 10px; }
+    .ctrl-btn {
+      background: #2874f0; color: #fff; border: none; width: 38px; height: 38px;
+      border-radius: 50%; font-size: 16px; font-weight: bold; cursor: pointer;
+    }
+    .ctrl-btn.play { background: #ffe500; color: #0f172a; width: 44px; height: 44px; }
+    input[type="range"] { width: 100%; accent-color: #ffe500; height: 4px; }
+
+    /* Settings Modal */
+    .modal {
+      display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.75);
+      z-index: 200; align-items: center; justify-content: center; padding: 20px;
+    }
+    .modal-box {
+      background: #1e293b; width: 100%; max-width: 360px; border-radius: 14px;
+      padding: 20px; border: 1px solid #334155;
+    }
+    .modal-box h3 { margin-bottom: 14px; color: #ffe500; }
+    .setting-row { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid #334155; font-size: 14px; }
+    .close-btn { margin-top: 16px; width: 100%; padding: 10px; background: #2874f0; color: #fff; border: none; border-radius: 8px; font-weight: 700; }
+    .loader { text-align: center; padding: 30px; color: #94a3b8; }
+  </style>
+</head>
+<body>
+
+  <div class="header">
+    <div class="top-bar">
+      <div class="brand">FlipTok <span>Music Pro</span></div>
+      <button class="settings-btn" onclick="toggleSettings(true)">⚙️ Settings</button>
+    </div>
+    <div class="search-box">
+      <input type="text" id="searchInput" placeholder="Search JioSaavn & YouTube songs..." onkeypress="if(event.key==='Enter') searchSongs()" />
+      <button onclick="searchSongs()">Search</button>
+    </div>
+  </div>
+
+  <div class="section-title" id="sectionTitle">🔥 Trending Tracks</div>
+  <div class="track-list" id="trackList">
+    <div class="loader">Loading trending music...</div>
+  </div>
+
+  <!-- Bottom Player -->
+  <div class="player-bar">
+    <input type="range" id="seekBar" value="0" min="0" max="100" onchange="seekAudio()" />
+    <div class="player-top">
+      <div class="player-meta">
+        <img id="playerImg" src="https://via.placeholder.com/50/2874f0/ffffff?text=FM" alt="" />
+        <div class="track-info">
+          <div class="track-title" id="playerTitle">Select a song to play</div>
+          <div class="track-artist" id="playerArtist">FlipTok Audio Engine</div>
+        </div>
+      </div>
+      <div class="controls">
+        <button class="ctrl-btn" onclick="prevTrack()">⏮</button>
+        <button class="ctrl-btn play" id="playPauseBtn" onclick="togglePlay()">▶</button>
+        <button class="ctrl-btn" onclick="nextTrack()">⏭</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Settings Modal -->
+  <div class="modal" id="settingsModal">
+    <div class="modal-box">
+      <h3>⚙️ FlipTok Settings</h3>
+      <div class="setting-row">
+        <span>Auto-Play Next Song</span>
+        <input type="checkbox" id="autoNext" checked />
+      </div>
+      <div class="setting-row">
+        <span>Background Media Controls</span>
+        <span style="color:#4ade80;font-weight:bold;">Active</span>
+      </div>
+      <div class="setting-row">
+        <span>Streaming Quality</span>
+        <span>320 kbps High</span>
+      </div>
+      <button class="close-btn" onclick="toggleSettings(false)">Done</button>
+    </div>
+  </div>
+
+  <audio id="audioPlayer" crossorigin="anonymous"></audio>
+
+  <script>
+    const audio = document.getElementById("audioPlayer");
+    const trackListEl = document.getElementById("trackList");
+    let playlist = [];
+    let currentIndex = -1;
+
+    function decodeHtml(html) {
+      const txt = document.createElement("textarea");
+      txt.innerHTML = html;
+      return txt.value;
+    }
+
+    async function loadTrending() {
+      try {
+        const res = await fetch("/api/trending");
+        const data = await res.json();
+        playlist = data.tracks || [];
+        renderTracks(playlist);
+      } catch (e) {
+        trackListEl.innerHTML = '<div class="loader">Failed to load tracks. Check internet.</div>';
+      }
+    }
+
+    async function searchSongs() {
+      const q = document.getElementById("searchInput").value.trim();
+      if (!q) return;
+      document.getElementById("sectionTitle").innerText = `🔍 Results for "${q}"`;
+      trackListEl.innerHTML = '<div class="loader">Searching JioSaavn & YouTube...</div>';
+      try {
+        const res = await fetch(`/api/search?q=${encodeURIComponent(q)}`);
+        const data = await res.json();
+        playlist = data.tracks || [];
+        renderTracks(playlist);
+      } catch (e) {
+        trackListEl.innerHTML = '<div class="loader">Search error. Try again.</div>';
+      }
+    }
+
+    function renderTracks(tracks) {
+      if (!tracks.length) {
+        trackListEl.innerHTML = '<div class="loader">No songs found.</div>';
+        return;
+      }
+      trackListEl.innerHTML = tracks.map((t, i) => `
+        <div class="track-card ${i === currentIndex ? 'active' : ''}" onclick="playTrack(${i})">
+          <img src="${t.image || 'https://via.placeholder.com/54'}" alt="" />
+          <div class="track-info">
+            <div class="track-title">${decodeHtml(t.title)}</div>
+            <div class="track-artist">${decodeHtml(t.artist)}</div>
+          </div>
+          <span class="badge ${t.source === 'YouTube' ? 'yt' : ''}">${t.source}</span>
+        </div>
+      `).join("");
+    }
+
+    function playTrack(index) {
+      if (index < 0 || index >= playlist.length) return;
+      currentIndex = index;
+      const track = playlist[index];
+      const cleanTitle = decodeHtml(track.title);
+      const cleanArtist = decodeHtml(track.artist);
+
+      audio.src = track.url;
+      audio.play().catch(err => console.log("Playback blocked:", err));
+
+      document.getElementById("playerTitle").innerText = cleanTitle;
+      document.getElementById("playerArtist").innerText = cleanArtist;
+      document.getElementById("playerImg").src = track.image || "https://via.placeholder.com/50";
+      document.getElementById("playPauseBtn").innerText = "⏸";
+      renderTracks(playlist);
+      updateMediaSession(cleanTitle, cleanArtist, track.image);
+    }
+
+    function togglePlay() {
+      if (!audio.src && playlist.length) {
+        playTrack(0);
+        return;
+      }
+      if (audio.paused) {
+        audio.play();
+        document.getElementById("playPauseBtn").innerText = "⏸";
+      } else {
+        audio.pause();
+        document.getElementById("playPauseBtn").innerText = "▶";
+      }
+    }
+
+    function nextTrack() {
+      if (!playlist.length) return;
+      playTrack((currentIndex + 1) % playlist.length);
+    }
+
+    function prevTrack() {
+      if (!playlist.length) return;
+      playTrack((currentIndex - 1 + playlist.length) % playlist.length);
+    }
+
+    function seekAudio() {
+      if (audio.duration) {
+        audio.currentTime = (document.getElementById("seekBar").value / 100) * audio.duration;
+      }
+    }
+
+    audio.addEventListener("timeupdate", () => {
+      if (audio.duration) {
+        document.getElementById("seekBar").value = (audio.currentTime / audio.duration) * 100;
+      }
+    });
+
+    audio.addEventListener("ended", () => {
+      if (document.getElementById("autoNext").checked) nextTrack();
+    });
+
+    /* Notification Panel Media Controls (Play, Pause, Next, Previous) */
+    function updateMediaSession(title, artist, artwork) {
+      if ("mediaSession" in navigator) {
+        navigator.mediaSession.metadata = new MediaMetadata({
+          title: title,
+          artist: artist,
+          album: "FlipTok Music Pro",
+          artwork: artwork ? [{ src: artwork, sizes: "512x512", type: "image/jpeg" }] : []
+        });
+        navigator.mediaSession.setActionHandler("play", () => togglePlay());
+        navigator.mediaSession.setActionHandler("pause", () => togglePlay());
+        navigator.mediaSession.setActionHandler("previoustrack", () => prevTrack());
+        navigator.mediaSession.setActionHandler("nexttrack", () => nextTrack());
+      }
+    }
+
+    function toggleSettings(show) {
+      document.getElementById("settingsModal").style.display = show ? "flex" : "none";
+    }
+
+    loadTrending();
+  </script>
+</body>
+</html>
+  
