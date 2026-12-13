@@ -1,0 +1,1295 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>FlipTok Pro — Reels, Background Music, Chat & Calls</title>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; font-family: 'Plus Jakarta Sans', sans-serif; -webkit-tap-highlight-color: transparent; }
+    body { background-color: #07080d; color: #f8fafc; margin: 0; display: flex; justify-content: center; align-items: center; min-height: 100vh; overflow-x: hidden; }
+    .app-shell {
+      width: 100%; max-width: 430px; height: 100vh; max-height: 920px;
+      background: #0d0f17; position: relative; display: flex; flex-direction: column; overflow: hidden;
+      border-left: 1px solid rgba(255,255,255,0.07); border-right: 1px solid rgba(255,255,255,0.07);
+      box-shadow: 0 25px 70px rgba(0,0,0,0.85);
+    }
+    @media (min-width: 480px) {
+      .app-shell { height: 860px; border-radius: 36px; border: 2px solid rgba(255,255,255,0.12); }
+    }
+    .brand-gradient-text { background: linear-gradient(90deg, #ff2e93, #9b51e0, #00e5ff); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+    .brand-gradient-bg { background: linear-gradient(135deg, #ff2e93 0%, #8b5cf6 55%, #00d2ff 100%); }
+    .story-ring { background: linear-gradient(45deg, #ff2e93, #a855f7, #00e5ff); padding: 2.5px; border-radius: 9999px; }
+    .glass-card { background: rgba(22, 26, 38, 0.88); backdrop-filter: blur(16px); border: 1px solid rgba(255, 255, 255, 0.08); }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    @keyframes eqBounce { 0%, 100% { height: 6px; } 50% { height: 18px; } }
+    .eq-bar { width: 3px; background: #00e5ff; border-radius: 2px; animation: eqBounce 0.8s infinite ease-in-out; }
+    .eq-bar:nth-child(2) { animation-delay: 0.2s; background: #a855f7; }
+    .eq-bar:nth-child(3) { animation-delay: 0.4s; background: #ff2e93; }
+    .paused .eq-bar { animation-play-state: paused; height: 6px; }
+    .blue-tick { color: #1d9bf0; filter: drop-shadow(0 0 6px rgba(29, 155, 240, 0.55)); }
+    .nav-active { color: #00e5ff !important; }
+    .reel-snap-container { scroll-snap-type: y mandatory; }
+    .reel-snap-item { scroll-snap-align: start; height: calc(100vh - 125px); max-height: 735px; }
+  </style>
+</head>
+<body>
+
+<div class="app-shell" id="appShell">
+
+  <!-- ==================== 1. AUTH SCREEN ==================== -->
+  <div id="authScreen" class="absolute inset-0 z-50 bg-[#0d0f17] flex flex-col justify-between p-6 overflow-y-auto">
+    <div class="mt-2 text-center">
+      <div class="w-14 h-14 mx-auto rounded-2xl brand-gradient-bg p-[2px] mb-2">
+        <div class="w-full h-full bg-[#0d0f17] rounded-[14px] flex items-center justify-center">
+          <i class="fa-solid fa-bolt text-2xl text-cyan-400"></i>
+        </div>
+      </div>
+      <h1 class="text-2xl font-extrabold brand-gradient-text">FlipTok Pro</h1>
+      <p class="text-slate-400 text-xs mt-0.5">Reels • Background Music • Chat • Video Call</p>
+    </div>
+
+    <div class="glass-card rounded-3xl p-5 my-2">
+      <div class="flex bg-[#0d0f17] p-1 rounded-xl mb-4">
+        <button type="button" id="tabLoginBtn" onclick="switchAuthTab('login')" class="flex-1 py-2 text-xs font-bold rounded-lg brand-gradient-bg text-white transition">Log In</button>
+        <button type="button" id="tabSignupBtn" onclick="switchAuthTab('signup')" class="flex-1 py-2 text-xs font-bold rounded-lg text-slate-400 transition">Sign Up</button>
+      </div>
+
+      <form onsubmit="handleAuthSubmit(event)" class="space-y-3">
+        <div id="signupFields" class="space-y-3 hidden">
+          <div class="flex flex-col items-center">
+            <label for="signupDpInput" class="relative cursor-pointer">
+              <img id="signupDpPreview" src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200" class="w-16 h-16 rounded-full object-cover border-2 border-cyan-400" />
+              <span class="absolute bottom-0 right-0 w-6 h-6 rounded-full brand-gradient-bg flex items-center justify-center text-[10px] text-white shadow">
+                <i class="fa-solid fa-camera"></i>
+              </span>
+            </label>
+            <input type="file" id="signupDpInput" accept="image/*" class="hidden" onchange="previewSignupDp(event)" />
+            <span class="text-[10px] text-cyan-300 mt-1">DP Upload Karein (Optional)</span>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="text-[10px] text-slate-400 block mb-1">Full Name</label>
+              <input type="text" id="authName" placeholder="Aryan" class="w-full bg-[#131724] border border-white/10 rounded-xl px-3 py-2 text-xs text-white" />
+            </div>
+            <div>
+              <label class="text-[10px] text-slate-400 block mb-1">Username</label>
+              <input type="text" id="authUsername" placeholder="chx_aryan" class="w-full bg-[#131724] border border-white/10 rounded-xl px-3 py-2 text-xs text-white" />
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <label class="text-[11px] text-slate-400 block mb-1">Gmail Address</label>
+          <input type="email" id="authEmail" required placeholder="yourname@gmail.com" class="w-full bg-[#131724] border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white" />
+        </div>
+        <div>
+          <label class="text-[11px] text-slate-400 block mb-1">Password</label>
+          <input type="password" id="authPassword" required minlength="6" placeholder="Kam se kam 6 akshar" class="w-full bg-[#131724] border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white" />
+        </div>
+        <p id="authErrorMsg" class="text-[11px] text-rose-400 hidden"></p>
+        <button type="submit" id="authSubmitBtn" class="w-full py-3 rounded-xl brand-gradient-bg font-bold text-sm text-white mt-1">
+          Log In
+        </button>
+      </form>
+    </div>
+
+    <p class="text-center text-[10px] text-slate-500">FlipTok Engine Ready</p>
+  </div>
+
+  <!-- ==================== TOP HEADER ==================== -->
+  <header class="px-3.5 py-2.5 flex items-center justify-between border-b border-white/5 bg-[#0d0f17]/95 z-20">
+    <div class="flex items-center gap-2">
+      <span class="text-lg font-extrabold brand-gradient-text">FlipTok</span>
+      <span id="firebaseModeBadge" class="text-[9px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-semibold">Live 🟢</span>
+    </div>
+    <div class="flex items-center gap-1.5">
+      <button onclick="openStoryModal()" class="px-2.5 py-1.5 rounded-xl bg-purple-500/20 text-purple-200 text-xs font-bold">
+        <i class="fa-solid fa-circle-plus mr-1"></i>Story
+      </button>
+      <button onclick="openCreatePostModal()" class="px-2.5 py-1.5 rounded-xl brand-gradient-bg text-white text-xs font-bold">
+        <i class="fa-solid fa-plus mr-1"></i>Post
+      </button>
+      <button onclick="switchSection('settings')" class="w-8 h-8 rounded-xl bg-white/10 text-slate-300 flex items-center justify-center text-xs">
+        <i class="fa-solid fa-gear"></i>
+      </button>
+    </div>
+  </header>
+
+  <!-- ==================== PERSISTENT BACKGROUND MINI MUSIC BAR ==================== -->
+  <div id="miniMusicBar" class="hidden px-3 py-2 bg-[#161b2b] border-b border-cyan-500/30 flex items-center justify-between z-20">
+    <div class="flex items-center gap-2 overflow-hidden cursor-pointer flex-1" onclick="switchSection('music')">
+      <img id="miniCover" src="https://images.unsplash.com/photo-1614613535768-52782152749e?w=100" class="w-9 h-9 rounded-lg object-cover shrink-0" />
+      <div class="overflow-hidden">
+        <p id="miniTitle" class="text-xs font-bold text-white truncate">Select a Song</p>
+        <p id="miniArtist" class="text-[10px] text-cyan-300 truncate">Playing in Background</p>
+      </div>
+    </div>
+    <div class="flex items-center gap-2">
+      <div id="miniEq" class="flex items-end gap-0.5 h-4 paused mr-1">
+        <div class="eq-bar"></div><div class="eq-bar"></div><div class="eq-bar"></div>
+      </div>
+      <button onclick="playPrevSong()" class="w-7 h-7 rounded-full bg-white/10 text-white text-[10px] flex items-center justify-center"><i class="fa-solid fa-backward-step"></i></button>
+      <button onclick="togglePlayPause()" class="w-8 h-8 rounded-full brand-gradient-bg text-white text-xs flex items-center justify-center"><i id="miniPlayIcon" class="fa-solid fa-play"></i></button>
+      <button onclick="playNextSong()" class="w-7 h-7 rounded-full bg-white/10 text-white text-[10px] flex items-center justify-center"><i class="fa-solid fa-forward-step"></i></button>
+    </div>
+  </div>
+
+  <!-- ==================== MAIN CONTENT AREA ==================== -->
+  <main class="flex-1 overflow-y-auto no-scrollbar relative">
+
+    <!-- 1. HOME FEED SECTION -->
+    <section id="sec-home" class="pb-20">
+      <div class="px-3 py-2.5 border-b border-white/5 flex items-center gap-3 overflow-x-auto no-scrollbar">
+        <button onclick="openStoryModal()" class="flex flex-col items-center shrink-0 gap-1">
+          <div class="w-14 h-14 rounded-full bg-white/10 border border-dashed border-cyan-400 flex items-center justify-center text-cyan-300">
+            <i class="fa-solid fa-plus text-lg"></i>
+          </div>
+          <span class="text-[10px] text-slate-300 font-semibold">Add Story</span>
+        </button>
+        <div id="dynamicStoriesContainer" class="flex items-center gap-3"></div>
+      </div>
+      <div id="feedPostsContainer" class="divide-y divide-white/5"></div>
+    </section>
+
+    <!-- 2. REELS SECTION -->
+    <section id="sec-reels" class="hidden reel-snap-container overflow-y-auto h-full no-scrollbar bg-black">
+      <div id="reelsVerticalContainer"></div>
+    </section>
+
+    <!-- 3. FULL BACKGROUND MUSIC SECTION -->
+    <section id="sec-music" class="hidden p-4 pb-24 space-y-4">
+      <div class="flex items-center justify-between">
+        <div>
+          <h2 class="text-lg font-extrabold text-white">FlipTok Music</h2>
+          <p class="text-[11px] text-cyan-300"><i class="fa-solid fa-bell mr-1"></i>Notification Controls + Always Background</p>
+        </div>
+        <span id="notifStatusBadge" class="text-[10px] px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 font-bold">Media Ready</span>
+      </div>
+
+      <!-- HTTPS / Notification Status Hint -->
+      <div id="protocolWarningBox" class="hidden p-3 rounded-2xl bg-amber-500/15 border border-amber-500/30 text-[11px] text-amber-200">
+        <i class="fa-solid fa-triangle-exclamation mr-1"></i>
+        Phone ke Notification Panel mein controls dikhane ke liye is file ko <b>HTTPS link</b> (jaise GitHub Pages / InfinityFree / Firebase) par open karein. Local file (<code>file://</code>) par Android system notification block karta hai.
+      </div>
+
+      <div class="relative">
+        <input type="text" id="musicSearchInput" onkeyup="if(event.key==='Enter') searchFullMusicMultiAPI()" placeholder="Gaana ya singer search karein..." class="w-full bg-[#161a26] border border-white/10 rounded-2xl pl-10 pr-20 py-3 text-sm text-white" />
+        <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-3.5 text-slate-400 text-sm"></i>
+        <button onclick="searchFullMusicMultiAPI()" class="absolute right-2 top-1.5 px-3 py-1.5 rounded-xl brand-gradient-bg text-xs font-bold text-white">Search</button>
+      </div>
+
+      <div class="glass-card rounded-3xl p-4 space-y-3">
+        <div class="flex items-center gap-3.5">
+          <img id="playerCover" src="https://images.unsplash.com/photo-1470225620780-dba8ba36b745?w=300" class="w-16 h-16 rounded-2xl object-cover" />
+          <div class="flex-1 overflow-hidden">
+            <span id="playerApiBadge" class="text-[9px] uppercase px-2 py-0.5 rounded bg-pink-500/20 text-pink-300 font-bold">Ready</span>
+            <h3 id="playerTitle" class="text-sm font-bold text-white truncate mt-1">Search & Play Full Song</h3>
+            <p id="playerArtist" class="text-xs text-slate-400 truncate">Lock screen & notification controls enabled</p>
+            <div class="mt-2 flex items-center gap-2">
+              <span id="currentTimeText" class="text-[10px] text-slate-400">0:00</span>
+              <input type="range" id="seekBar" value="0" min="0" max="100" oninput="seekAudio(this.value)" class="flex-1 h-1 bg-white/15 rounded-lg accent-cyan-400" />
+              <span id="durationText" class="text-[10px] text-slate-400">0:00</span>
+            </div>
+          </div>
+        </div>
+        <div class="flex items-center justify-center gap-6 pt-2 border-t border-white/10">
+          <button onclick="playPrevSong()" class="text-slate-300 hover:text-white text-lg"><i class="fa-solid fa-backward-step"></i></button>
+          <button onclick="togglePlayPause()" class="w-12 h-12 rounded-full brand-gradient-bg flex items-center justify-center text-white text-base shadow-lg">
+            <i id="mainPlayIcon" class="fa-solid fa-play"></i>
+          </button>
+          <button onclick="playNextSong()" class="text-slate-300 hover:text-white text-lg"><i class="fa-solid fa-forward-step"></i></button>
+        </div>
+      </div>
+
+      <div>
+        <div class="flex items-center justify-between mb-2">
+          <h3 class="text-xs font-bold uppercase text-slate-400">Full Songs</h3>
+          <span id="musicStatusText" class="text-[11px] text-cyan-400"></span>
+        </div>
+        <div id="musicResultsList" class="space-y-2.5"></div>
+      </div>
+    </section>
+
+    <!-- 4. CHAT + AUDIO/VIDEO CALL SECTION -->
+    <section id="sec-chat" class="hidden flex flex-col h-full pb-16">
+      <div id="chatUsersView" class="flex-1 overflow-y-auto p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-base font-extrabold text-white">Messages & Calls</h2>
+          <button onclick="openPrivateChat('global', 'Global FlipTok Lounge', 'https://images.unsplash.com/photo-1614613535768-52782152749e?w=100')" class="text-[11px] px-2.5 py-1 rounded-xl bg-cyan-500/20 text-cyan-300 font-bold">
+            <i class="fa-solid fa-globe mr-1"></i>Global Room
+          </button>
+        </div>
+        <p class="text-[11px] text-slate-400">Kisi bhi user par tap karein—Chat, Audio Call ya Video Call karein:</p>
+        <div id="allUsersChatList" class="space-y-2"></div>
+      </div>
+
+      <div id="activeChatRoomView" class="hidden flex-1 flex flex-col h-full">
+        <div class="px-3 py-2.5 border-b border-white/10 bg-[#121622] flex items-center justify-between">
+          <div class="flex items-center gap-2.5">
+            <button onclick="backToUsersList()" class="text-slate-300 hover:text-white"><i class="fa-solid fa-arrow-left"></i></button>
+            <img id="chatPeerAvatar" src="" class="w-8 h-8 rounded-full object-cover" />
+            <div>
+              <h3 id="chatPeerName" class="text-xs font-bold text-white">User</h3>
+              <p class="text-[10px] text-emerald-400">Online</p>
+            </div>
+          </div>
+          <div id="callButtonsBox" class="flex items-center gap-2">
+            <button onclick="startCall('audio')" class="w-8 h-8 rounded-full bg-emerald-500/20 text-emerald-300 flex items-center justify-center text-xs"><i class="fa-solid fa-phone"></i></button>
+            <button onclick="startCall('video')" class="w-8 h-8 rounded-full bg-cyan-500/20 text-cyan-300 flex items-center justify-center text-xs"><i class="fa-solid fa-video"></i></button>
+          </div>
+        </div>
+
+        <div id="chatMessagesBox" class="flex-1 overflow-y-auto p-3.5 space-y-2.5"></div>
+
+        <form onsubmit="sendChatMessage(event)" class="p-2.5 border-t border-white/10 bg-[#0d0f17] flex items-center gap-2">
+          <input type="text" id="chatInput" required placeholder="Message likhein..." class="flex-1 bg-[#161a26] border border-white/10 rounded-full px-4 py-2 text-xs text-white" />
+          <button type="submit" class="w-9 h-9 rounded-full brand-gradient-bg text-white flex items-center justify-center"><i class="fa-solid fa-paper-plane text-xs"></i></button>
+        </form>
+      </div>
+    </section>
+
+    <!-- 5. PROFILE SECTION -->
+    <section id="sec-profile" class="hidden p-4 pb-24 space-y-4">
+      <div class="glass-card rounded-3xl p-4 space-y-3">
+        <div class="flex items-center gap-3.5">
+          <div class="relative">
+            <img id="profileAvatarImg" src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200" class="w-16 h-16 rounded-full object-cover border-2 border-cyan-400/60" />
+            <label for="dpFileInput" class="absolute -bottom-1 -right-1 w-7 h-7 rounded-full brand-gradient-bg text-white flex items-center justify-center text-xs cursor-pointer shadow">
+              <i class="fa-solid fa-camera"></i>
+            </label>
+            <input type="file" id="dpFileInput" accept="image/*" class="hidden" onchange="handleDpUpload(event)" />
+          </div>
+          <div class="overflow-hidden flex-1">
+            <div class="flex items-center gap-1.5">
+              <h2 id="profileFullName" class="text-base font-extrabold text-white truncate">User</h2>
+              <i id="profileBlueTick" class="fa-solid fa-circle-check blue-tick text-sm hidden"></i>
+            </div>
+            <p id="profileUsernameHeader" class="text-xs text-slate-400 truncate">@user</p>
+            <div class="flex gap-4 mt-1 text-[11px] text-slate-300">
+              <span><b id="statPostsCount">0</b> Posts</span>
+              <span><b id="statLikesCount">0</b> Likes</span>
+            </div>
+          </div>
+        </div>
+        <p id="profileBioText" class="text-xs text-slate-300"></p>
+        <div class="grid grid-cols-2 gap-2 pt-1">
+          <button onclick="openEditProfileModal()" class="py-2 rounded-xl bg-white/10 text-xs font-bold text-white">Edit Profile / DP</button>
+          <button onclick="openBlueTickRequestModal()" class="py-2 rounded-xl bg-sky-500/20 text-sky-300 text-xs font-bold">Blue Tick</button>
+        </div>
+      </div>
+
+      <div>
+        <h3 class="text-xs font-bold uppercase text-slate-400 mb-2">My Posts & Reels</h3>
+        <div id="profileMediaGrid" class="grid grid-cols-3 gap-1.5"></div>
+      </div>
+    </section>
+
+    <!-- 6. SETTINGS SECTION -->
+    <section id="sec-settings" class="hidden p-4 pb-24 space-y-4">
+      <div class="flex items-center gap-2">
+        <button onclick="switchSection('home')" class="text-slate-300"><i class="fa-solid fa-arrow-left"></i></button>
+        <h2 class="text-lg font-extrabold text-white">Settings & Controls</h2>
+      </div>
+
+      <div class="glass-card rounded-3xl p-4 space-y-3">
+        <div class="flex items-center justify-between py-1">
+          <div>
+            <p class="text-xs font-bold text-white">Always Background Music</p>
+            <p class="text-[10px] text-slate-400">Screen lock hone par bhi gaana chalu rakhein</p>
+          </div>
+          <input type="checkbox" id="bgMusicToggle" checked class="w-4 h-4 accent-cyan-400" />
+        </div>
+        <div class="flex items-center justify-between py-1 border-t border-white/5">
+          <div>
+            <p class="text-xs font-bold text-white">Notification Media Controls</p>
+            <p class="text-[10px] text-slate-400">Notification bar mein Play, Pause, Next, Prev dikhayein</p>
+          </div>
+          <span class="text-[10px] px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-bold">Active</span>
+        </div>
+        <div class="flex items-center justify-between py-1 border-t border-white/5">
+          <div>
+            <p class="text-xs font-bold text-white">Private Account</p>
+            <p class="text-[10px] text-slate-400">Sirf approved followers post dekhein</p>
+          </div>
+          <input type="checkbox" id="privateAccToggle" class="w-4 h-4 accent-pink-500" />
+        </div>
+      </div>
+
+      <button onclick="handleLogout()" class="w-full py-3 rounded-2xl bg-rose-500/20 border border-rose-500/30 text-rose-300 font-bold text-xs">
+        <i class="fa-solid fa-right-from-bracket mr-1.5"></i>Log Out Account
+      </button>
+    </section>
+  </main>
+
+  <!-- ==================== BOTTOM NAVIGATION ==================== -->
+  <nav class="h-16 bg-[#0d0f17]/95 border-t border-white/10 px-4 flex items-center justify-between z-30">
+    <button onclick="switchSection('home')" id="nav-home" class="flex flex-col items-center gap-1 text-slate-400 nav-active"><i class="fa-solid fa-house text-base"></i><span class="text-[10px] font-semibold">Home</span></button>
+    <button onclick="switchSection('reels')" id="nav-reels" class="flex flex-col items-center gap-1 text-slate-400"><i class="fa-solid fa-clapperboard text-base"></i><span class="text-[10px] font-semibold">Reels</span></button>
+    <button onclick="switchSection('music')" id="nav-music" class="flex flex-col items-center gap-1 text-slate-400"><i class="fa-solid fa-music text-base"></i><span class="text-[10px] font-semibold">Music</span></button>
+    <button onclick="switchSection('chat')" id="nav-chat" class="flex flex-col items-center gap-1 text-slate-400"><i class="fa-solid fa-message text-base"></i><span class="text-[10px] font-semibold">Chat</span></button>
+    <button onclick="switchSection('profile')" id="nav-profile" class="flex flex-col items-center gap-1 text-slate-400"><i class="fa-solid fa-user text-base"></i><span class="text-[10px] font-semibold">Profile</span></button>
+  </nav>
+
+  <!-- ==================== AUDIO / VIDEO CALL OVERLAY ==================== -->
+  <div id="callScreenModal" class="hidden absolute inset-0 z-50 bg-[#070910] flex flex-col justify-between p-6">
+    <div class="text-center mt-4">
+      <span id="callStatusBadge" class="text-[11px] px-3 py-1 rounded-full bg-cyan-500/20 text-cyan-300 font-bold">Calling...</span>
+      <h3 id="callPeerTitle" class="text-xl font-extrabold text-white mt-3">User</h3>
+      <p id="callTypeSubtitle" class="text-xs text-slate-400">FlipTok HD Call</p>
+    </div>
+    <div class="relative flex-1 my-4 rounded-3xl overflow-hidden bg-[#121622] border border-white/10 flex items-center justify-center">
+      <video id="remoteVideo" autoplay playsinline class="w-full h-full object-cover hidden"></video>
+      <img id="callAvatarFallback" src="" class="w-28 h-28 rounded-full object-cover border-4 border-cyan-400/50" />
+      <video id="localVideo" autoplay muted playsinline class="w-24 h-32 object-cover rounded-2xl border-2 border-white/30 absolute bottom-3 right-3 hidden"></video>
+    </div>
+    <div class="flex items-center justify-center gap-5 mb-2">
+      <button onclick="toggleMuteCall()" id="muteCallBtn" class="w-12 h-12 rounded-full bg-white/15 text-white flex items-center justify-center"><i class="fa-solid fa-microphone"></i></button>
+      <button onclick="endCall()" class="w-14 h-14 rounded-full bg-rose-600 text-white flex items-center justify-center text-lg shadow-lg"><i class="fa-solid fa-phone-slash"></i></button>
+      <button onclick="toggleCameraCall()" id="camCallBtn" class="w-12 h-12 rounded-full bg-white/15 text-white flex items-center justify-center"><i class="fa-solid fa-video"></i></button>
+    </div>
+  </div>
+
+  <!-- INCOMING CALL POPUP -->
+  <div id="incomingCallBanner" class="hidden absolute top-4 left-4 right-4 z-50 glass-card rounded-2xl p-3.5 border border-cyan-400/50 flex items-center justify-between shadow-2xl">
+    <div>
+      <p class="text-[10px] text-cyan-300 font-bold uppercase">Incoming FlipTok Call</p>
+      <p id="incomingCallerName" class="text-sm font-extrabold text-white">User</p>
+    </div>
+    <div class="flex items-center gap-2">
+      <button onclick="rejectIncomingCall()" class="w-9 h-9 rounded-full bg-rose-500 text-white flex items-center justify-center"><i class="fa-solid fa-xmark"></i></button>
+      <button onclick="acceptIncomingCall()" class="w-9 h-9 rounded-full bg-emerald-500 text-white flex items-center justify-center"><i class="fa-solid fa-phone"></i></button>
+    </div>
+  </div>
+
+  <!-- MODALS -->
+  <div id="shareModal" class="hidden absolute inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
+    <div class="glass-card w-full rounded-3xl p-5 space-y-3">
+      <div class="flex items-center justify-between"><h3 class="text-sm font-extrabold text-white">Share Post / Reel</h3><button onclick="closeModal('shareModal')" class="text-slate-400"><i class="fa-solid fa-xmark"></i></button></div>
+      <p id="sharePostTitle" class="text-xs text-cyan-300 truncate"></p>
+      <div class="max-h-48 overflow-y-auto space-y-1.5" id="shareUsersList"></div>
+      <button onclick="copyShareLink()" class="w-full py-2 rounded-xl bg-white/10 text-xs font-bold text-white"><i class="fa-solid fa-copy mr-1"></i>Copy Link</button>
+    </div>
+  </div>
+
+  <div id="createPostModal" class="hidden absolute inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
+    <div class="glass-card w-full rounded-3xl p-5 space-y-3 max-h-[90%] overflow-y-auto">
+      <div class="flex items-center justify-between"><h3 class="text-base font-extrabold text-white">Create Post / Reel</h3><button onclick="closeModal('createPostModal')" class="text-slate-400"><i class="fa-solid fa-xmark"></i></button></div>
+      <select id="newPostType" class="w-full bg-[#0d0f17] border border-white/10 rounded-xl px-3 py-2 text-xs text-white">
+        <option value="post">Photo Post</option>
+        <option value="reel">Reel (Short Video)</option>
+        <option value="video">Long Video</option>
+      </select>
+      <input type="file" id="postMediaFile" accept="image/*,video/*" onchange="previewPostFile(event)" class="w-full text-xs text-slate-300 file:mr-2 file:py-1.5 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-cyan-500/20 file:text-cyan-300" />
+      <input id="newPostImage" type="text" placeholder="Ya Media URL dalein (optional)" class="w-full bg-[#0d0f17] border border-white/10 rounded-xl px-3 py-2 text-xs text-white" />
+      <div id="postPreviewBox" class="hidden rounded-2xl overflow-hidden border border-white/10 max-h-40"></div>
+      <textarea id="newPostCaption" rows="2" placeholder="Caption likhein..." class="w-full bg-[#0d0f17] border border-white/10 rounded-xl px-3 py-2 text-xs text-white"></textarea>
+      <button onclick="publishUserPost()" class="w-full py-2.5 rounded-xl brand-gradient-bg text-white font-bold text-xs">Publish Now</button>
+    </div>
+  </div>
+
+  <div id="storyModal" class="hidden absolute inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
+    <div class="glass-card w-full rounded-3xl p-5 space-y-3">
+      <div class="flex items-center justify-between"><h3 class="text-base font-extrabold text-white">Add Story</h3><button onclick="closeModal('storyModal')" class="text-slate-400"><i class="fa-solid fa-xmark"></i></button></div>
+      <input type="file" id="storyMediaFile" accept="image/*,video/*" class="w-full text-xs text-slate-300" />
+      <input type="text" id="storyTextInput" placeholder="Story caption..." class="w-full bg-[#0d0f17] border border-white/10 rounded-xl px-3 py-2 text-xs text-white" />
+      <button onclick="publishStory()" class="w-full py-2.5 rounded-xl brand-gradient-bg text-white font-bold text-xs">Post Story</button>
+    </div>
+  </div>
+
+  <div id="storyViewerModal" class="hidden absolute inset-0 z-50 bg-black/95 flex flex-col justify-between p-4">
+    <div class="flex items-center justify-between"><div class="flex items-center gap-2"><img id="svAvatar" src="" class="w-8 h-8 rounded-full object-cover" /><span id="svUser" class="text-xs font-bold text-white"></span></div><button onclick="closeModal('storyViewerModal')" class="text-white text-lg"><i class="fa-solid fa-xmark"></i></button></div>
+    <div id="svContent" class="flex-1 flex items-center justify-center my-3 overflow-hidden"></div>
+    <p id="svCaption" class="text-center text-xs text-white pb-2"></p>
+  </div>
+
+  <div id="editProfileModal" class="hidden absolute inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
+    <div class="glass-card w-full rounded-3xl p-5 space-y-3">
+      <div class="flex items-center justify-between"><h3 class="text-base font-extrabold text-white">Edit Profile & DP</h3><button onclick="closeModal('editProfileModal')" class="text-slate-400"><i class="fa-solid fa-xmark"></i></button></div>
+      <input type="file" accept="image/*" onchange="handleDpUpload(event)" class="w-full text-xs text-slate-300" />
+      <input id="editNameInput" type="text" placeholder="Display Name" class="w-full bg-[#0d0f17] border border-white/10 rounded-xl px-3 py-2 text-xs text-white" />
+      <input id="editUsernameInput" type="text" placeholder="Username" class="w-full bg-[#0d0f17] border border-white/10 rounded-xl px-3 py-2 text-xs text-white" />
+      <textarea id="editBioInput" rows="2" placeholder="Bio" class="w-full bg-[#0d0f17] border border-white/10 rounded-xl px-3 py-2 text-xs text-white"></textarea>
+      <button onclick="saveProfileChanges()" class="w-full py-2.5 rounded-xl brand-gradient-bg text-white font-bold text-xs">Save Changes</button>
+    </div>
+  </div>
+
+  <div id="blueTickRequestModal" class="hidden absolute inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
+    <div class="glass-card w-full rounded-3xl p-5 space-y-3">
+      <div class="flex items-center justify-between"><h3 class="text-base font-extrabold text-sky-300">Request Blue Tick</h3><button onclick="closeModal('blueTickRequestModal')" class="text-slate-400"><i class="fa-solid fa-xmark"></i></button></div>
+      <input id="btReasonInput" type="text" placeholder="Reason (Creator / Artist)" class="w-full bg-[#0d0f17] border border-white/10 rounded-xl px-3 py-2 text-xs text-white" />
+      <button onclick="sendBlueTickRequest()" class="w-full py-2.5 rounded-xl bg-sky-500 text-white font-bold text-xs">Send Request</button>
+    </div>
+  </div>
+
+  <!-- Real HTML5 Audio Element (No crossorigin lock so MediaSession Notification triggers properly) -->
+  <audio id="globalAudioPlayer" preload="auto" playsinline></audio>
+</div>
+
+<script>
+  // ==================== FIREBASE COMPAT INITIALIZATION ====================
+  const firebaseConfig = {
+    apiKey: "AIzaSyARx6-MQJgoAIAaenDuTh1in--Y1KqX-qg",
+    authDomain: "fliptok-ab1a5.firebaseapp.com",
+    databaseURL: "https://fliptok-ab1a5-default-rtdb.firebaseio.com",
+    projectId: "fliptok-ab1a5",
+    storageBucket: "fliptok-ab1a5.firebasestorage.app",
+    messagingSenderId: "177253478534",
+    appId: "1:177253478534:web:bc3dbb85ef111593b9a107"
+  };
+
+  let fbAuth = null, fbDb = null, isFirebaseLive = false;
+  try {
+    if (typeof firebase !== 'undefined') {
+      if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+      fbAuth = firebase.auth();
+      fbDb = firebase.firestore();
+      isFirebaseLive = true;
+    }
+  } catch (err) {}
+
+  let currentUser = null, allPosts = [], allUsers = [], storiesList = [];
+  let signupDpDataUrl = 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200';
+  let pendingPostMedia = { url: '', isVideo: false };
+  let activeSharePost = null, activeChatRoomId = 'global', activeChatPeer = null, chatUnsubscribe = null, authMode = 'login';
+
+  const LS_USERS = 'fliptok_users_v2', LS_POSTS = 'fliptok_posts_v2', LS_STORIES = 'fliptok_stories_v2', LS_SESSION = 'fliptok_session_v2';
+  function getLocal(key, def) { try { return JSON.parse(localStorage.getItem(key)) || def; } catch(e) { return def; } }
+  function setLocal(key, val) { try { localStorage.setItem(key, JSON.stringify(val)); } catch(e) {} }
+
+  // ==================== AUTH ====================
+  function switchAuthTab(mode) {
+    authMode = mode;
+    const isSignup = mode === 'signup';
+    document.getElementById('signupFields').classList.toggle('hidden', !isSignup);
+    document.getElementById('authSubmitBtn').textContent = isSignup ? 'Sign Up with Gmail' : 'Log In with Gmail';
+    document.getElementById('tabLoginBtn').className = !isSignup ? 'flex-1 py-2 text-xs font-bold rounded-lg brand-gradient-bg text-white transition' : 'flex-1 py-2 text-xs font-bold rounded-lg text-slate-400 transition';
+    document.getElementById('tabSignupBtn').className = isSignup ? 'flex-1 py-2 text-xs font-bold rounded-lg brand-gradient-bg text-white transition' : 'flex-1 py-2 text-xs font-bold rounded-lg text-slate-400 transition';
+    document.getElementById('authErrorMsg').classList.add('hidden');
+  }
+
+  async function previewSignupDp(e) {
+    const f = e.target.files?.[0]; if (!f) return;
+    signupDpDataUrl = await compressImage(f, 220);
+    document.getElementById('signupDpPreview').src = signupDpDataUrl;
+  }
+
+  async function handleAuthSubmit(e) {
+    e.preventDefault();
+    const email = document.getElementById('authEmail').value.trim().toLowerCase();
+    const password = document.getElementById('authPassword').value;
+    const name = document.getElementById('authName').value.trim() || email.split('@')[0];
+    const username = (document.getElementById('authUsername').value.trim() || email.split('@')[0]).toLowerCase().replace(/[^a-z0-9_]/g, '_');
+    const errEl = document.getElementById('authErrorMsg');
+    const btn = document.getElementById('authSubmitBtn');
+
+    errEl.classList.add('hidden');
+    btn.disabled = true;
+    btn.textContent = 'Please wait...';
+
+    try {
+      let userProfile = null;
+      if (isFirebaseLive && fbAuth) {
+        if (authMode === 'signup') {
+          try {
+            const cred = await fbAuth.createUserWithEmailAndPassword(email, password);
+            userProfile = { uid: cred.user.uid, name, username, email, password, bio: 'FlipTok Creator', avatar: signupDpDataUrl, isVerified: false };
+          } catch (fbErr) {
+            if (fbErr.code === 'auth/email-already-in-use') {
+              const loginCred = await fbAuth.signInWithEmailAndPassword(email, password);
+              userProfile = { uid: loginCred.user.uid, name, username, email, password, bio: 'FlipTok Creator', avatar: signupDpDataUrl, isVerified: false };
+            } else {
+              userProfile = createOrLoginLocalUser(email, password, name, username, true);
+            }
+          }
+        } else {
+          try {
+            const cred = await fbAuth.signInWithEmailAndPassword(email, password);
+            let existing = null;
+            try {
+              const snap = await fbDb.collection('users').doc(cred.user.uid).get();
+              if (snap.exists) existing = snap.data();
+            } catch (dbReadErr) {}
+            userProfile = existing ? { uid: cred.user.uid, ...existing } : { uid: cred.user.uid, name, username, email, bio: 'FlipTok Creator', avatar: signupDpDataUrl, isVerified: false };
+          } catch (loginErr) {
+            userProfile = createOrLoginLocalUser(email, password, name, username, false);
+          }
+        }
+        if (userProfile && fbDb) fbDb.collection('users').doc(userProfile.uid).set(userProfile, { merge: true }).catch(() => {});
+      } else {
+        userProfile = createOrLoginLocalUser(email, password, name, username, authMode === 'signup');
+      }
+
+      saveLocalUser(userProfile);
+      setLocal(LS_SESSION, userProfile);
+      currentUser = userProfile;
+      document.getElementById('authScreen').classList.add('hidden');
+      onUserReady();
+    } catch (err) {
+      errEl.textContent = err.message || "Login/Signup failed.";
+      errEl.classList.remove('hidden');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = authMode === 'signup' ? 'Sign Up with Gmail' : 'Log In with Gmail';
+    }
+  }
+
+  function createOrLoginLocalUser(email, password, name, username, isSignup) {
+    const users = getLocal(LS_USERS, []);
+    const found = users.find(u => u.email === email);
+    if (isSignup) {
+      if (found) return found;
+      const u = { uid: 'u_' + Date.now(), name, username, email, password, bio: 'FlipTok Creator', avatar: signupDpDataUrl, isVerified: false };
+      users.push(u); setLocal(LS_USERS, users); return u;
+    } else {
+      if (!found) {
+        const u = { uid: 'u_' + Date.now(), name, username, email, password, bio: 'FlipTok Creator', avatar: signupDpDataUrl, isVerified: false };
+        users.push(u); setLocal(LS_USERS, users); return u;
+      }
+      if (found.password && found.password !== password) throw new Error("Galat password!");
+      return found;
+    }
+  }
+
+  function saveLocalUser(u) {
+    const users = getLocal(LS_USERS, []);
+    const idx = users.findIndex(x => x.email === u.email);
+    if (idx >= 0) users[idx] = { ...users[idx], ...u }; else users.push(u);
+    setLocal(LS_USERS, users);
+  }
+
+  async function handleLogout() {
+    if (isFirebaseLive && fbAuth) { try { await fbAuth.signOut(); } catch(e) {} }
+    localStorage.removeItem(LS_SESSION);
+    currentUser = null;
+    document.getElementById('authScreen').classList.remove('hidden');
+  }
+
+  function onUserReady() {
+    if (window.location.protocol === 'file:') {
+      document.getElementById('protocolWarningBox')?.classList.remove('hidden');
+    }
+    renderProfile();
+    subscribeAllUsers();
+    subscribeAllPosts();
+    subscribeStories();
+    listenForIncomingCalls();
+    searchFullMusicMultiAPI('Arijit Singh');
+  }
+
+  // ==================== USERS, FEED, REELS & LIKES ====================
+  function subscribeAllUsers() {
+    allUsers = getLocal(LS_USERS, []).filter(u => u.uid !== currentUser?.uid);
+    renderChatUsersList();
+    if (isFirebaseLive && fbDb) {
+      fbDb.collection('users').onSnapshot((snap) => {
+        const list = [];
+        snap.forEach(d => {
+          const u = { uid: d.id, ...d.data() };
+          if (u.uid === currentUser?.uid) currentUser = { ...currentUser, ...u }; else list.push(u);
+        });
+        if (list.length) allUsers = list;
+        renderProfile(); renderChatUsersList();
+      }, () => {});
+    }
+  }
+
+  function subscribeAllPosts() {
+    allPosts = getLocal(LS_POSTS, []);
+    renderFeed(); renderReelsTab(); renderProfile();
+    if (isFirebaseLive && fbDb) {
+      fbDb.collection('posts').orderBy('createdAt', 'desc').onSnapshot((snap) => {
+        const list = [];
+        snap.forEach(d => list.push({ id: d.id, ...d.data() }));
+        if (list.length) { allPosts = list; setLocal(LS_POSTS, list); }
+        renderFeed(); renderReelsTab(); renderProfile();
+      }, () => {});
+    }
+  }
+
+  async function toggleLikePost(postId) {
+    if (!currentUser) return;
+    const post = allPosts.find(p => p.id === postId); if (!post) return;
+    const likes = post.likes || [];
+    const isLiked = likes.includes(currentUser.uid);
+    post.likes = isLiked ? likes.filter(id => id !== currentUser.uid) : [...likes, currentUser.uid];
+    setLocal(LS_POSTS, allPosts);
+    renderFeed(); renderReelsTab(); renderProfile();
+    if (isFirebaseLive && fbDb) {
+      fbDb.collection('posts').doc(postId).update({
+        likes: isLiked ? firebase.firestore.FieldValue.arrayRemove(currentUser.uid) : firebase.firestore.FieldValue.arrayUnion(currentUser.uid)
+      }).catch(() => {});
+    }
+  }
+
+  function renderFeed() {
+    const box = document.getElementById('feedPostsContainer');
+    if (!allPosts.length) {
+      box.innerHTML = `<div class="p-8 text-center text-xs text-slate-400">Abhi koi post nahi hai. Upar "+ Post" dabakar apni photo ya reel dalein!</div>`;
+      return;
+    }
+    box.innerHTML = allPosts.map((p, i) => {
+      const hasVid = !!(p.video || p.postType === 'reel' || p.postType === 'video');
+      const vidSrc = p.video || p.mediaUrl;
+      const imgSrc = p.image || p.mediaUrl;
+      const likes = p.likes || [];
+      const isLiked = likes.includes(currentUser?.uid);
+      return `
+        <article class="p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2.5">
+              <img src="${p.avatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100'}" class="w-8 h-8 rounded-full object-cover" />
+              <div>
+                <div class="flex items-center gap-1">
+                  <span class="text-xs font-bold text-white">${p.name}</span>
+                  ${p.verified ? '<i class="fa-solid fa-circle-check blue-tick text-xs"></i>' : ''}
+                </div>
+                <p class="text-[10px] text-slate-400">@${p.username}</p>
+              </div>
+            </div>
+            ${p.uid === currentUser?.uid ? `<button onclick="deleteUserPost('${p.id}')" class="text-[11px] text-rose-400">Delete</button>` : ''}
+          </div>
+          ${hasVid && vidSrc
+            ? `<video src="${vidSrc}" controls playsinline class="w-full max-h-80 object-cover rounded-2xl border border-white/10 bg-black"></video>`
+            : (imgSrc ? `<img src="${imgSrc}" class="w-full max-h-80 object-cover rounded-2xl border border-white/10" />` : '')}
+          ${p.caption ? `<p class="text-xs text-slate-200">${p.caption}</p>` : ''}
+          <div class="flex items-center justify-between pt-1 border-t border-white/5 text-xs text-slate-300">
+            <button onclick="toggleLikePost('${p.id}')" class="flex items-center gap-1.5 ${isLiked ? 'text-pink-500 font-bold' : 'hover:text-pink-400'}">
+              <i class="fa-${isLiked ? 'solid' : 'regular'} fa-heart text-sm"></i> ${likes.length} Like
+            </button>
+            <button onclick="openShareModal(${i})" class="flex items-center gap-1.5 hover:text-cyan-400">
+              <i class="fa-solid fa-paper-plane"></i> Share in Chat
+            </button>
+          </div>
+        </article>
+      `;
+    }).join('');
+  }
+
+  function renderReelsTab() {
+    const reels = allPosts.filter(p => p.postType === 'reel' || p.postType === 'video' || p.video);
+    const box = document.getElementById('reelsVerticalContainer');
+    if (!reels.length) {
+      box.innerHTML = `<div class="h-full flex flex-col items-center justify-center p-6 text-center text-slate-400 text-xs">
+        <i class="fa-solid fa-clapperboard text-3xl text-pink-500 mb-2"></i>
+        Koi Reel abhi upload nahi hui hai. "+ Post" se Reel chunkar upload karein!
+      </div>`;
+      return;
+    }
+    box.innerHTML = reels.map((r) => {
+      const idx = allPosts.findIndex(x => x.id === r.id);
+      const likes = r.likes || [];
+      const isLiked = likes.includes(currentUser?.uid);
+      return `
+        <div class="reel-snap-item relative w-full bg-black flex items-center justify-center border-b border-white/10">
+          <video src="${r.video || r.mediaUrl}" controls loop playsinline class="w-full h-full object-cover"></video>
+          <div class="absolute bottom-4 left-4 right-16 pointer-events-none">
+            <div class="flex items-center gap-2 mb-1">
+              <img src="${r.avatar}" class="w-7 h-7 rounded-full object-cover border border-white" />
+              <span class="text-xs font-bold text-white drop-shadow">@${r.username}</span>
+            </div>
+            <p class="text-xs text-white/90 drop-shadow line-clamp-2">${r.caption || ''}</p>
+          </div>
+          <div class="absolute bottom-6 right-3 flex flex-col items-center gap-4">
+            <button onclick="toggleLikePost('${r.id}')" class="flex flex-col items-center text-white">
+              <div class="w-10 h-10 rounded-full bg-black/50 flex items-center justify-center ${isLiked ? 'text-pink-500' : 'text-white'}"><i class="fa-solid fa-heart text-lg"></i></div>
+              <span class="text-[10px] font-bold mt-0.5">${likes.length}</span>
+            </button>
+            <button onclick="openShareModal(${idx})" class="flex flex-col items-center text-white">
+              <div class="w-10 h-10 rounded-full bg-black/50 flex items-center justify-center"><i class="fa-solid fa-share text-base"></i></div>
+              <span class="text-[10px] font-bold mt-0.5">Share</span>
+            </button>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  // ==================== SHARE, CHAT & CALLS ====================
+  function openShareModal(idx) {
+    activeSharePost = allPosts[idx]; if (!activeSharePost) return;
+    document.getElementById('sharePostTitle').textContent = activeSharePost.caption || 'FlipTok Media Post';
+    const targets = [{ uid: 'global', name: 'Global FlipTok Lounge', avatar: 'https://images.unsplash.com/photo-1614613535768-52782152749e?w=100' }, ...allUsers];
+    document.getElementById('shareUsersList').innerHTML = targets.map(u => `
+      <div class="flex items-center justify-between p-2 rounded-xl bg-white/5">
+        <div class="flex items-center gap-2"><img src="${u.avatar || ''}" class="w-7 h-7 rounded-full object-cover" /><span class="text-xs font-bold text-white">${u.name}</span></div>
+        <button onclick="sendPostToUserChat('${u.uid}', '${u.name.replace(/'/g, '')}', '${u.avatar || ''}')" class="px-3 py-1 rounded-lg brand-gradient-bg text-[11px] font-bold text-white">Send</button>
+      </div>
+    `).join('');
+    document.getElementById('shareModal').classList.remove('hidden');
+  }
+
+  async function sendPostToUserChat(peerUid, peerName, peerAvatar) {
+    if (!activeSharePost || !currentUser) return;
+    const roomId = peerUid === 'global' ? 'global' : [currentUser.uid, peerUid].sort().join('_');
+    const msgObj = {
+      uid: currentUser.uid, username: currentUser.username,
+      text: `Shared a ${activeSharePost.postType || 'post'}: ${activeSharePost.caption || ''}`,
+      sharedMedia: activeSharePost.mediaUrl || activeSharePost.image || activeSharePost.video || '',
+      sharedIsVideo: !!(activeSharePost.video || activeSharePost.postType === 'reel'),
+      createdAt: Date.now()
+    };
+    saveLocalMsg(roomId, msgObj);
+    if (isFirebaseLive && fbDb) fbDb.collection('rooms').doc(roomId).collection('messages').add(msgObj).catch(() => {});
+    closeModal('shareModal'); switchSection('chat'); openPrivateChat(peerUid, peerName, peerAvatar);
+  }
+
+  function copyShareLink() { navigator.clipboard?.writeText(window.location.href); alert('Link copied!'); closeModal('shareModal'); }
+  function saveLocalMsg(roomId, msg) { const key = 'fliptok_chat_' + roomId; const arr = getLocal(key, []); arr.push(msg); setLocal(key, arr); }
+
+  function renderChatUsersList() {
+    const box = document.getElementById('allUsersChatList');
+    if (!allUsers.length) {
+      box.innerHTML = `<p class="text-xs text-slate-400">Abhi koi doosra user nahi hai. Upar Global Room mein chat karein ya doosre device se Sign Up karein.</p>`;
+      return;
+    }
+    box.innerHTML = allUsers.map(u => `
+      <div onclick="openPrivateChat('${u.uid}', '${u.name.replace(/'/g, '')}', '${u.avatar || ''}')" class="glass-card p-3 rounded-2xl flex items-center justify-between cursor-pointer hover:border-cyan-400/40">
+        <div class="flex items-center gap-3">
+          <img src="${u.avatar || ''}" class="w-10 h-10 rounded-full object-cover" />
+          <div><p class="text-xs font-bold text-white">${u.name}</p><p class="text-[10px] text-slate-400">@${u.username}</p></div>
+        </div>
+        <div class="flex items-center gap-2 text-cyan-400 text-xs"><i class="fa-solid fa-phone"></i><i class="fa-solid fa-video"></i></div>
+      </div>
+    `).join('');
+  }
+
+  function openPrivateChat(peerUid, peerName, peerAvatar) {
+    activeChatPeer = { uid: peerUid, name: peerName, avatar: peerAvatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100' };
+    activeChatRoomId = peerUid === 'global' ? 'global' : [currentUser.uid, peerUid].sort().join('_');
+    document.getElementById('chatUsersView').classList.add('hidden');
+    document.getElementById('activeChatRoomView').classList.remove('hidden');
+    document.getElementById('chatPeerName').textContent = peerName;
+    document.getElementById('chatPeerAvatar').src = activeChatPeer.avatar;
+    document.getElementById('callButtonsBox').classList.toggle('hidden', peerUid === 'global');
+    renderChatMessages(getLocal('fliptok_chat_' + activeChatRoomId, []));
+    if (chatUnsubscribe) chatUnsubscribe();
+    if (isFirebaseLive && fbDb) {
+      chatUnsubscribe = fbDb.collection('rooms').doc(activeChatRoomId).collection('messages').orderBy('createdAt', 'asc')
+        .onSnapshot((snap) => {
+          const msgs = []; snap.forEach(d => msgs.push(d.data()));
+          if (msgs.length) { setLocal('fliptok_chat_' + activeChatRoomId, msgs); renderChatMessages(msgs); }
+        }, () => {});
+    }
+  }
+
+  function backToUsersList() { document.getElementById('activeChatRoomView').classList.add('hidden'); document.getElementById('chatUsersView').classList.remove('hidden'); }
+
+  function renderChatMessages(msgs) {
+    const box = document.getElementById('chatMessagesBox');
+    box.innerHTML = msgs.map(m => {
+      const mine = m.uid === currentUser?.uid;
+      return `
+        <div class="flex flex-col ${mine ? 'items-end' : 'items-start'}">
+          <span class="text-[9px] text-slate-400 mb-0.5">@${m.username || 'user'}</span>
+          <div class="max-w-[78%] p-2.5 rounded-2xl text-xs space-y-1.5 ${mine ? 'brand-gradient-bg text-white' : 'bg-[#181d2c] text-slate-200'}">
+            ${m.sharedMedia ? (m.sharedIsVideo ? `<video src="${m.sharedMedia}" controls class="w-44 rounded-xl"></video>` : `<img src="${m.sharedMedia}" class="w-44 rounded-xl object-cover" />`) : ''}
+            <p>${m.text}</p>
+          </div>
+        </div>
+      `;
+    }).join('');
+    box.scrollTop = box.scrollHeight;
+  }
+
+  async function sendChatMessage(e) {
+    e.preventDefault();
+    const inp = document.getElementById('chatInput'); const txt = inp.value.trim();
+    if (!txt || !currentUser) return; inp.value = '';
+    const msgObj = { uid: currentUser.uid, username: currentUser.username, text: txt, createdAt: Date.now() };
+    saveLocalMsg(activeChatRoomId, msgObj);
+    renderChatMessages(getLocal('fliptok_chat_' + activeChatRoomId, []));
+    if (isFirebaseLive && fbDb) fbDb.collection('rooms').doc(activeChatRoomId).collection('messages').add(msgObj).catch(() => {});
+  }
+
+  // ==================== WEBRTC CALLS ====================
+  let peerConn = null, localStream = null, activeCallId = null, incomingCallData = null;
+  const rtcConfig = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
+
+  async function startCall(type) {
+    if (!activeChatPeer || activeChatPeer.uid === 'global' || !currentUser) return;
+    document.getElementById('callScreenModal').classList.remove('hidden');
+    document.getElementById('callPeerTitle').textContent = activeChatPeer.name;
+    document.getElementById('callTypeSubtitle').textContent = type === 'video' ? 'FlipTok Video Call' : 'FlipTok Voice Call';
+    document.getElementById('callStatusBadge').textContent = 'Ringing...';
+    document.getElementById('callAvatarFallback').src = activeChatPeer.avatar;
+    try {
+      localStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: type === 'video' });
+      if (type === 'video') { const lv = document.getElementById('localVideo'); lv.srcObject = localStream; lv.classList.remove('hidden'); }
+    } catch (err) { alert('Camera/Microphone permission allow karein.'); endCall(); return; }
+    if (!isFirebaseLive || !fbDb) return;
+    peerConn = new RTCPeerConnection(rtcConfig);
+    localStream.getTracks().forEach(t => peerConn.addTrack(t, localStream));
+    peerConn.ontrack = (e) => {
+      const rv = document.getElementById('remoteVideo'); rv.srcObject = e.streams[0];
+      if (type === 'video') { rv.classList.remove('hidden'); document.getElementById('callAvatarFallback').classList.add('hidden'); }
+      document.getElementById('callStatusBadge').textContent = 'Connected 🟢';
+    };
+    const callDocRef = await fbDb.collection('calls').add({
+      callerUid: currentUser.uid, callerName: currentUser.name, callerAvatar: currentUser.avatar,
+      calleeUid: activeChatPeer.uid, type, status: 'ringing', createdAt: Date.now()
+    });
+    activeCallId = callDocRef.id;
+    peerConn.onicecandidate = (e) => { if (e.candidate) callDocRef.collection('callerCandidates').add(e.candidate.toJSON()); };
+    const offer = await peerConn.createOffer();
+    await peerConn.setLocalDescription(offer);
+    await callDocRef.update({ offer: { type: offer.type, sdp: offer.sdp } });
+    callDocRef.onSnapshot(async (snap) => {
+      const data = snap.data(); if (!data) return;
+      if (data.status === 'ended') { endCall(true); return; }
+      if (data.answer && !peerConn.currentRemoteDescription) await peerConn.setRemoteDescription(new RTCSessionDescription(data.answer));
+    });
+    callDocRef.collection('calleeCandidates').onSnapshot((snap) => {
+      snap.docChanges().forEach(async (c) => { if (c.type === 'added') await peerConn.addIceCandidate(new RTCIceCandidate(c.doc.data())); });
+    });
+  }
+
+  function listenForIncomingCalls() {
+    if (!isFirebaseLive || !fbDb || !currentUser) return;
+    fbDb.collection('calls').onSnapshot((snap) => {
+      snap.docChanges().forEach((change) => {
+        const d = change.doc.data();
+        if (d.calleeUid === currentUser.uid && d.status === 'ringing' && Date.now() - d.createdAt < 45000) {
+          incomingCallData = { id: change.doc.id, ...d };
+          document.getElementById('incomingCallerName').textContent = `${d.callerName} (${d.type === 'video' ? 'Video' : 'Audio'})`;
+          document.getElementById('incomingCallBanner').classList.remove('hidden');
+        }
+      });
+    }, () => {});
+  }
+
+  async function acceptIncomingCall() {
+    if (!incomingCallData) return;
+    document.getElementById('incomingCallBanner').classList.add('hidden');
+    activeCallId = incomingCallData.id; const type = incomingCallData.type;
+    document.getElementById('callScreenModal').classList.remove('hidden');
+    document.getElementById('callPeerTitle').textContent = incomingCallData.callerName;
+    document.getElementById('callStatusBadge').textContent = 'Connected 🟢';
+    document.getElementById('callAvatarFallback').src = incomingCallData.callerAvatar || '';
+    localStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: type === 'video' });
+    if (type === 'video') { const lv = document.getElementById('localVideo'); lv.srcObject = localStream; lv.classList.remove('hidden'); }
+    peerConn = new RTCPeerConnection(rtcConfig);
+    localStream.getTracks().forEach(t => peerConn.addTrack(t, localStream));
+    peerConn.ontrack = (e) => {
+      const rv = document.getElementById('remoteVideo'); rv.srcObject = e.streams[0];
+      if (type === 'video') { rv.classList.remove('hidden'); document.getElementById('callAvatarFallback').classList.add('hidden'); }
+    };
+    const callDocRef = fbDb.collection('calls').doc(activeCallId);
+    peerConn.onicecandidate = (e) => { if (e.candidate) callDocRef.collection('calleeCandidates').add(e.candidate.toJSON()); };
+    await peerConn.setRemoteDescription(new RTCSessionDescription(incomingCallData.offer));
+    const answer = await peerConn.createAnswer();
+    await peerConn.setLocalDescription(answer);
+    await callDocRef.update({ answer: { type: answer.type, sdp: answer.sdp }, status: 'connected' });
+    callDocRef.collection('callerCandidates').onSnapshot((snap) => {
+      snap.docChanges().forEach(async (c) => { if (c.type === 'added') await peerConn.addIceCandidate(new RTCIceCandidate(c.doc.data())); });
+    });
+    callDocRef.onSnapshot((s) => { if (s.data()?.status === 'ended') endCall(true); });
+  }
+
+  async function rejectIncomingCall() {
+    document.getElementById('incomingCallBanner').classList.add('hidden');
+    if (incomingCallData && isFirebaseLive && fbDb) fbDb.collection('calls').doc(incomingCallData.id).update({ status: 'ended' }).catch(() => {});
+    incomingCallData = null;
+  }
+
+  async function endCall(skipDb) {
+    document.getElementById('callScreenModal').classList.add('hidden');
+    document.getElementById('remoteVideo').classList.add('hidden');
+    document.getElementById('localVideo').classList.add('hidden');
+    document.getElementById('callAvatarFallback').classList.remove('hidden');
+    if (localStream) { localStream.getTracks().forEach(t => t.stop()); localStream = null; }
+    if (peerConn) { peerConn.close(); peerConn = null; }
+    if (!skipDb && activeCallId && isFirebaseLive && fbDb) fbDb.collection('calls').doc(activeCallId).update({ status: 'ended' }).catch(() => {});
+    activeCallId = null;
+  }
+
+  function toggleMuteCall() { const t = localStream?.getAudioTracks()[0]; if (t) { t.enabled = !t.enabled; document.getElementById('muteCallBtn').classList.toggle('bg-rose-500', !t.enabled); } }
+  function toggleCameraCall() { const t = localStream?.getVideoTracks()[0]; if (t) { t.enabled = !t.enabled; document.getElementById('camCallBtn').classList.toggle('bg-rose-500', !t.enabled); } }
+
+  // ==================== STORIES, POSTS & PROFILE ====================
+  function subscribeStories() {
+    storiesList = getLocal(LS_STORIES, []); renderStoriesBar();
+    if (isFirebaseLive && fbDb) {
+      fbDb.collection('stories').orderBy('createdAt', 'desc').onSnapshot((snap) => {
+        const list = []; snap.forEach(d => list.push({ id: d.id, ...d.data() }));
+        if (list.length) { storiesList = list; setLocal(LS_STORIES, list); renderStoriesBar(); }
+      }, () => {});
+    }
+  }
+
+  function renderStoriesBar() {
+    document.getElementById('dynamicStoriesContainer').innerHTML = storiesList.map((s, idx) => `
+      <button onclick="viewStory(${idx})" class="flex flex-col items-center shrink-0 gap-1">
+        <div class="story-ring"><img src="${s.avatar || ''}" class="w-12 h-12 rounded-full object-cover border-2 border-[#0d0f17]" /></div>
+        <span class="text-[10px] text-slate-200 max-w-[60px] truncate">${s.username}</span>
+      </button>
+    `).join('');
+  }
+
+  function openStoryModal() { if (currentUser) document.getElementById('storyModal').classList.remove('hidden'); }
+  async function publishStory() {
+    const fileInput = document.getElementById('storyMediaFile');
+    const caption = document.getElementById('storyTextInput').value.trim();
+    let mediaUrl = '', isVideo = false;
+    if (fileInput.files?.[0]) {
+      isVideo = fileInput.files[0].type.startsWith('video/');
+      mediaUrl = isVideo ? await readFileAsDataUrl(fileInput.files[0]) : await compressImage(fileInput.files[0], 500);
+    }
+    if (!mediaUrl && !caption) return;
+    const sObj = { id: 's_' + Date.now(), uid: currentUser.uid, username: currentUser.username, avatar: currentUser.avatar, mediaUrl, isVideo, caption, createdAt: Date.now() };
+    storiesList.unshift(sObj); setLocal(LS_STORIES, storiesList); renderStoriesBar();
+    if (isFirebaseLive && fbDb) fbDb.collection('stories').add(sObj).catch(() => {});
+    fileInput.value = ''; document.getElementById('storyTextInput').value = ''; closeModal('storyModal');
+  }
+
+  function viewStory(idx) {
+    const s = storiesList[idx]; if (!s) return;
+    document.getElementById('svAvatar').src = s.avatar || '';
+    document.getElementById('svUser').textContent = '@' + s.username;
+    document.getElementById('svCaption').textContent = s.caption || '';
+    document.getElementById('svContent').innerHTML = s.mediaUrl
+      ? (s.isVideo ? `<video src="${s.mediaUrl}" controls autoplay class="max-h-full rounded-2xl"></video>` : `<img src="${s.mediaUrl}" class="max-h-full rounded-2xl object-contain" />`)
+      : `<div class="p-6 text-lg font-bold text-white">${s.caption}</div>`;
+    document.getElementById('storyViewerModal').classList.remove('hidden');
+  }
+
+  function openCreatePostModal() { pendingPostMedia = { url: '', isVideo: false }; document.getElementById('postPreviewBox').classList.add('hidden'); document.getElementById('createPostModal').classList.remove('hidden'); }
+  async function previewPostFile(e) {
+    const f = e.target.files?.[0]; if (!f) return;
+    const isVideo = f.type.startsWith('video/');
+    const dataUrl = isVideo ? await readFileAsDataUrl(f) : await compressImage(f, 650);
+    pendingPostMedia = { url: dataUrl, isVideo };
+    const box = document.getElementById('postPreviewBox');
+    box.innerHTML = isVideo ? `<video src="${dataUrl}" controls class="w-full max-h-40"></video>` : `<img src="${dataUrl}" class="w-full max-h-40 object-cover" />`;
+    box.classList.remove('hidden');
+  }
+
+  async function publishUserPost() {
+    const postType = document.getElementById('newPostType').value;
+    const urlInput = document.getElementById('newPostImage').value.trim();
+    const caption = document.getElementById('newPostCaption').value.trim();
+    const mediaUrl = pendingPostMedia.url || urlInput;
+    const isVideo = pendingPostMedia.isVideo || postType === 'reel' || postType === 'video';
+    if (!mediaUrl && !caption) return;
+    const pObj = {
+      id: 'p_' + Date.now(), uid: currentUser.uid, name: currentUser.name, username: currentUser.username, avatar: currentUser.avatar,
+      verified: !!currentUser.isVerified, postType, mediaUrl,
+      image: isVideo ? '' : mediaUrl, video: isVideo ? mediaUrl : '', caption, likes: [], createdAt: Date.now()
+    };
+    allPosts.unshift(pObj); setLocal(LS_POSTS, allPosts); renderFeed(); renderReelsTab(); renderProfile();
+    if (isFirebaseLive && fbDb) fbDb.collection('posts').add(pObj).catch(() => {});
+    document.getElementById('postMediaFile').value = ''; document.getElementById('newPostImage').value = ''; document.getElementById('newPostCaption').value = ''; closeModal('createPostModal');
+  }
+
+  async function deleteUserPost(id) {
+    allPosts = allPosts.filter(p => p.id !== id); setLocal(LS_POSTS, allPosts); renderFeed(); renderReelsTab(); renderProfile();
+    if (isFirebaseLive && fbDb) fbDb.collection('posts').doc(id).delete().catch(() => {});
+  }
+
+  async function handleDpUpload(e) {
+    const f = e.target.files?.[0]; if (!f || !currentUser) return;
+    const dataUrl = await compressImage(f, 220);
+    currentUser.avatar = dataUrl; saveLocalUser(currentUser); setLocal(LS_SESSION, currentUser); renderProfile();
+    if (isFirebaseLive && fbDb) fbDb.collection('users').doc(currentUser.uid).set({ avatar: dataUrl }, { merge: true }).catch(() => {});
+  }
+
+  function renderProfile() {
+    if (!currentUser) return;
+    document.getElementById('profileAvatarImg').src = currentUser.avatar;
+    document.getElementById('profileFullName').textContent = currentUser.name;
+    document.getElementById('profileUsernameHeader').textContent = '@' + currentUser.username;
+    document.getElementById('profileBioText').textContent = currentUser.bio || '';
+    document.getElementById('profileBlueTick').classList.toggle('hidden', !currentUser.isVerified);
+    const mine = allPosts.filter(p => p.uid === currentUser.uid);
+    document.getElementById('statPostsCount').textContent = mine.length;
+    document.getElementById('statLikesCount').textContent = mine.reduce((sum, p) => sum + (p.likes?.length || 0), 0);
+    document.getElementById('profileMediaGrid').innerHTML = mine.map(p => {
+      const vid = p.video || (p.postType === 'reel' ? p.mediaUrl : ''); const img = p.image || p.mediaUrl;
+      return vid ? `<div class="aspect-square bg-black rounded-lg overflow-hidden"><video src="${vid}" class="w-full h-full object-cover"></video></div>`
+                 : `<div class="aspect-square bg-slate-900 rounded-lg overflow-hidden"><img src="${img}" class="w-full h-full object-cover" /></div>`;
+    }).join('');
+  }
+
+  function openEditProfileModal() {
+    document.getElementById('editNameInput').value = currentUser.name;
+    document.getElementById('editUsernameInput').value = currentUser.username;
+    document.getElementById('editBioInput').value = currentUser.bio || '';
+    document.getElementById('editProfileModal').classList.remove('hidden');
+  }
+
+  async function saveProfileChanges() {
+    currentUser.name = document.getElementById('editNameInput').value.trim() || currentUser.name;
+    currentUser.username = document.getElementById('editUsernameInput').value.trim() || currentUser.username;
+    currentUser.bio = document.getElementById('editBioInput').value.trim();
+    saveLocalUser(currentUser); setLocal(LS_SESSION, currentUser);
+    if (isFirebaseLive && fbDb) fbDb.collection('users').doc(currentUser.uid).set(currentUser, { merge: true }).catch(() => {});
+    renderProfile(); closeModal('editProfileModal');
+  }
+
+  function openBlueTickRequestModal() { document.getElementById('blueTickRequestModal').classList.remove('hidden'); }
+  async function sendBlueTickRequest() {
+    if (isFirebaseLive && fbDb) {
+      fbDb.collection('blueTickRequests').add({
+        uid: currentUser.uid, name: currentUser.name, username: currentUser.username,
+        reason: document.getElementById('btReasonInput').value.trim() || 'Creator', status: 'pending', createdAt: Date.now()
+      }).catch(() => {});
+    }
+    closeModal('blueTickRequestModal'); alert('Blue Tick request bhej di gayi hai!');
+  }
+
+  function switchSection(sec) {
+    ['home', 'reels', 'music', 'chat', 'profile', 'settings'].forEach(id => {
+      document.getElementById('sec-' + id)?.classList.add('hidden');
+      document.getElementById('nav-' + id)?.classList.remove('nav-active');
+    });
+    document.getElementById('sec-' + sec)?.classList.remove('hidden');
+    document.getElementById('nav-' + sec)?.classList.add('nav-active');
+  }
+
+  function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
+  function readFileAsDataUrl(file) { return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(file); }); }
+  function compressImage(file, maxW) {
+    return new Promise((resolve) => {
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          const scale = Math.min(1, maxW / img.width);
+          canvas.width = img.width * scale; canvas.height = img.height * scale;
+          canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+          resolve(canvas.toDataURL('image/jpeg', 0.78));
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  // ==================== FIXED ANDROID NOTIFICATION PANEL & BACKGROUND MUSIC ENGINE ====================
+  const audioEl = document.getElementById('globalAudioPlayer');
+  let playlist = [], currentTrackIndex = 0;
+  const musicCache = new Map();
+
+  // Register MediaSession Action Handlers ONCE globally so Android System Notification always binds cleanly
+  if ('mediaSession' in navigator) {
+    navigator.mediaSession.setActionHandler('play', () => {
+      audioEl.play().then(() => updatePlayIcons(true));
+    });
+    navigator.mediaSession.setActionHandler('pause', () => {
+      audioEl.pause();
+      updatePlayIcons(false);
+    });
+    navigator.mediaSession.setActionHandler('previoustrack', () => playPrevSong());
+    navigator.mediaSession.setActionHandler('nexttrack', () => playNextSong());
+    try {
+      navigator.mediaSession.setActionHandler('seekbackward', (d) => {
+        audioEl.currentTime = Math.max(0, audioEl.currentTime - (d.seekOffset || 10));
+      });
+      navigator.mediaSession.setActionHandler('seekforward', (d) => {
+        audioEl.currentTime = Math.min(audioEl.duration || 0, audioEl.currentTime + (d.seekOffset || 10));
+      });
+      navigator.mediaSession.setActionHandler('seekto', (d) => {
+        if (d.seekTime != null && !isNaN(audioEl.duration)) audioEl.currentTime = d.seekTime;
+      });
+    } catch (e) {}
+  }
+
+  function syncAndroidNotificationPanel(track, isPlaying) {
+    if (!('mediaSession' in navigator) || !track) return;
+    try {
+      navigator.mediaSession.metadata = new MediaMetadata({
+        title: track.title || 'FlipTok Music',
+        artist: track.artist || 'FlipTok Player',
+        album: 'FlipTok Pro',
+        artwork: [
+          { src: track.cover, sizes: '96x96', type: 'image/jpeg' },
+          { src: track.cover, sizes: '128x128', type: 'image/jpeg' },
+          { src: track.cover, sizes: '256x256', type: 'image/jpeg' },
+          { src: track.cover, sizes: '512x512', type: 'image/jpeg' }
+        ]
+      });
+      navigator.mediaSession.playbackState = isPlaying ? 'playing' : 'paused';
+      if (audioEl.duration && !isNaN(audioEl.duration) && isFinite(audioEl.duration)) {
+        navigator.mediaSession.setPositionState({
+          duration: audioEl.duration,
+          playbackRate: audioEl.playbackRate || 1,
+          position: Math.min(audioEl.currentTime || 0, audioEl.duration)
+        });
+      }
+    } catch (err) {}
+  }
+
+  audioEl.addEventListener('play', () => {
+    updatePlayIcons(true);
+    syncAndroidNotificationPanel(playlist[currentTrackIndex], true);
+  });
+
+  audioEl.addEventListener('pause', () => {
+    updatePlayIcons(false);
+    syncAndroidNotificationPanel(playlist[currentTrackIndex], false);
+  });
+
+  audioEl.addEventListener('loadedmetadata', () => {
+    syncAndroidNotificationPanel(playlist[currentTrackIndex], !audioEl.paused);
+  });
+
+  document.addEventListener('visibilitychange', () => {
+    const keepBg = document.getElementById('bgMusicToggle')?.checked !== false;
+    if (keepBg && playlist.length && audioEl.src && audioEl.paused && !audioEl.ended) {
+      audioEl.play().catch(() => {});
+    }
+  });
+
+  function fetchWithTimeout(url, ms = 3500) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), ms);
+    return fetch(url, { signal: ctrl.signal }).finally(() => clearTimeout(timer));
+  }
+
+  async function searchFullMusicMultiAPI(customQuery) {
+    const query = (customQuery || document.getElementById('musicSearchInput').value || 'Arijit Singh').trim();
+    if (!query) return;
+    document.getElementById('musicSearchInput').value = query;
+    const statusEl = document.getElementById('musicStatusText');
+    const listEl = document.getElementById('musicResultsList');
+
+    if (musicCache.has(query.toLowerCase())) {
+      playlist = musicCache.get(query.toLowerCase());
+      statusEl.textContent = `${playlist.length} tracks`;
+      renderMusicList(playlist);
+      return;
+    }
+
+    statusEl.textContent = 'Searching...';
+    const urls = [
+      `https://saavn.dev/api/search/songs?query=${encodeURIComponent(query)}&limit=15`,
+      `https://jiosaavn-api-privatecvc2.vercel.app/search/songs?query=${encodeURIComponent(query)}&limit=15`
+    ];
+    for (const u of urls) {
+      try {
+        const r = await fetchWithTimeout(u, 3500);
+        if (!r.ok) continue;
+        const d = await r.json();
+        const raw = d?.data?.results || d?.data?.songs?.results || [];
+        const out = raw.map(item => {
+          const dl = item.downloadUrl || [];
+          const bestUrl = Array.isArray(dl) ? (dl[dl.length - 1]?.url || dl[dl.length - 1]?.link || dl[0]?.url) : null;
+          const imgs = item.image || [];
+          const cover = (Array.isArray(imgs) ? (imgs[imgs.length - 1]?.url || imgs[imgs.length - 1]?.link) : null) || 'https://images.unsplash.com/photo-1470225620780-dba8ba36b745?w=300';
+          return bestUrl ? {
+            title: (item.name || item.title || 'Song').replace(/&quot;/g, '"').replace(/&amp;/g, '&'),
+            artist: item.artists?.primary?.map(a => a.name).join(', ') || item.primaryArtists || 'FlipTok Music',
+            cover, url: bestUrl, source: 'HD Full Audio'
+          } : null;
+        }).filter(Boolean);
+        if (out.length) {
+          playlist = out; musicCache.set(query.toLowerCase(), out);
+          statusEl.textContent = `${out.length} songs ready`; renderMusicList(out); return;
+        }
+      } catch (e) {}
+    }
+    statusEl.textContent = 'No results';
+    listEl.innerHTML = '<p class="text-xs text-rose-400 text-center">Doosra gaana search karein.</p>';
+  }
+
+  function renderMusicList(tracks) {
+    document.getElementById('musicResultsList').innerHTML = tracks.map((t, idx) => `
+      <div onclick="playTrackAt(${idx})" class="glass-card p-2.5 rounded-2xl flex items-center justify-between cursor-pointer hover:border-cyan-400/50">
+        <div class="flex items-center gap-3 overflow-hidden">
+          <img src="${t.cover}" class="w-11 h-11 rounded-xl object-cover shrink-0" />
+          <div class="overflow-hidden">
+            <h4 class="text-xs font-bold text-white truncate">${t.title}</h4>
+            <p class="text-[11px] text-slate-400 truncate">${t.artist}</p>
+          </div>
+        </div>
+        <button class="w-8 h-8 rounded-full bg-white/10 text-white flex items-center justify-center"><i class="fa-solid fa-play text-xs"></i></button>
+      </div>
+    `).join('');
+  }
+
+  function playTrackAt(idx) {
+    const track = playlist[idx]; if (!track) return;
+    currentTrackIndex = idx;
+
+    document.getElementById('playerCover').src = track.cover;
+    document.getElementById('playerTitle').textContent = track.title;
+    document.getElementById('playerArtist').textContent = track.artist;
+    document.getElementById('playerApiBadge').textContent = track.source;
+
+    document.getElementById('miniMusicBar').classList.remove('hidden');
+    document.getElementById('miniCover').src = track.cover;
+    document.getElementById('miniTitle').textContent = track.title;
+    document.getElementById('miniArtist').textContent = track.artist;
+
+    audioEl.src = track.url;
+    audioEl.play().then(() => {
+      updatePlayIcons(true);
+      syncAndroidNotificationPanel(track, true);
+    }).catch(() => {});
+  }
+
+  function togglePlayPause() {
+    if (!playlist.length) return;
+    if (!audioEl.src) { playTrackAt(currentTrackIndex); return; }
+    if (audioEl.paused) audioEl.play();
+    else audioEl.pause();
+  }
+
+  function updatePlayIcons(isPlaying) {
+    const cls = isPlaying ? 'fa-solid fa-pause' : 'fa-solid fa-play';
+    document.getElementById('mainPlayIcon').className = cls;
+    document.getElementById('miniPlayIcon').className = cls;
+    document.getElementById('miniEq').classList.toggle('paused', !isPlaying);
+  }
+
+  function playNextSong() { if (playlist.length) playTrackAt((currentTrackIndex + 1) % playlist.length); }
+  function playPrevSong() { if (playlist.length) playTrackAt((currentTrackIndex - 1 + playlist.length) % playlist.length); }
+
+  audioEl.addEventListener('timeupdate', () => {
+    if (!audioEl.duration) return;
+    document.getElementById('seekBar').value = (audioEl.currentTime / audioEl.duration) * 100;
+    document.getElementById('currentTimeText').textContent = formatTime(audioEl.currentTime);
+    document.getElementById('durationText').textContent = formatTime(audioEl.duration);
+  });
+  audioEl.addEventListener('ended', playNextSong);
+
+  function seekAudio(val) {
+    if (audioEl.duration) {
+      audioEl.currentTime = (val / 100) * audioEl.duration;
+      syncAndroidNotificationPanel(playlist[currentTrackIndex], !audioEl.paused);
+    }
+  }
+  function formatTime(sec) { const m = Math.floor(sec / 60), s = Math.floor(sec % 60); return `${m}:${s < 10 ? '0' : ''}${s}`; }
+
+  // ==================== SESSION RESTORE ====================
+  window.addEventListener('DOMContentLoaded', () => {
+    const savedSession = getLocal(LS_SESSION, null);
+    if (savedSession && savedSession.email) {
+      currentUser = savedSession;
+      document.getElementById('authScreen').classList.add('hidden');
+      onUserReady();
+    } else if (isFirebaseLive && fbAuth) {
+      fbAuth.onAuthStateChanged((user) => {
+        if (user && !currentUser) {
+          currentUser = {
+            uid: user.uid, name: user.email.split('@')[0], username: user.email.split('@')[0],
+            email: user.email, bio: 'FlipTok Creator', avatar: signupDpDataUrl, isVerified: false
+          };
+          setLocal(LS_SESSION, currentUser);
+          document.getElementById('authScreen').classList.add('hidden');
+          onUserReady();
+        }
+      });
+    }
+  });
+</script>
+</body>
+</html>
